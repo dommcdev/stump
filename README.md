@@ -78,3 +78,7 @@ Settings live in `~/.config/stump/config.json`. Every field is optional:
 Press `?` in stump to see every keybind name. Themes use
 [opencode's theme format](https://opencode.ai/docs/themes): drop a
 `<name>.json` file into `~/.config/stump/themes/` and select it with `T`.
+
+## License
+
+stump is [MIT-licensed](LICENSE).
