@@ -1,0 +1,3 @@
+Layout shift if the file doesn't contain changed text
+Syntax theme loading times reduced?
+Syntax theme doesn't work with zshrc (no file extension?)
