@@ -3,25 +3,21 @@
 import type { KeyEvent } from "@opentui/core";
 
 export const DEFAULT_KEYBINDS = {
-  "app.quit": ["q", "Quit"],
+  "app.quit": ["q", "Quit (from the tree)"],
   "app.help": ["?", "Show keybinds"],
   "theme.list": ["shift+t", "Pick a theme"],
-  "tree.toggle": ["t", "Show/hide the file tree"],
-  "tree.focus": ["tab", "Switch focus between tree and file"],
-  "timeline.older": ["left,h", "Older revision"],
-  "timeline.newer": ["right,l", "Newer revision"],
-  "timeline.oldest": ["home,g", "Oldest revision"],
-  "timeline.newest": ["end,shift+g", "Newest revision"],
-  "view.down": ["down,j", "Scroll down"],
-  "view.up": ["up,k", "Scroll up"],
-  "view.half_page_down": ["ctrl+d", "Scroll down half a page"],
-  "view.half_page_up": ["ctrl+u", "Scroll up half a page"],
-  "view.page_down": ["pagedown,space", "Scroll down a page"],
-  "view.page_up": ["pageup", "Scroll up a page"],
-  "tree.down": ["down,j", "Tree: next item"],
-  "tree.up": ["up,k", "Tree: previous item"],
-  "tree.open": ["return,right,l", "Tree: open file / expand folder"],
-  "tree.close": ["left,h", "Tree: collapse folder / go to parent"],
+  "timeline.older": ["left,h", "Older commit"],
+  "timeline.newer": ["right,l", "Newer commit"],
+  "timeline.oldest": ["home,g", "Oldest commit"],
+  "timeline.newest": ["end,shift+g", "Newest commit"],
+  "view.down": ["down,j", "Move/scroll down"],
+  "view.up": ["up,k", "Move/scroll up"],
+  "view.half_page_down": ["ctrl+d", "Down half a page"],
+  "view.half_page_up": ["ctrl+u", "Up half a page"],
+  "view.page_down": ["pagedown,space", "Down a page"],
+  "view.page_up": ["pageup", "Up a page"],
+  "tree.open": ["return", "Open file / expand or collapse folder"],
+  "file.close": ["escape,q,backspace", "Back to the tree"],
 } as const satisfies Record<string, readonly [string, string]>;
 
 export type Action = keyof typeof DEFAULT_KEYBINDS;
@@ -50,7 +46,7 @@ export function parseBinding(value: string): Stroke[] {
   return value.split(/,(?!$)/).map(parseStroke).filter((s): s is Stroke => s !== null);
 }
 
-export type Keymap = { matches(action: Action, key: KeyEvent): boolean; label(action: Action): string };
+export type Keymap = { matches(action: Action, key: KeyEvent): boolean; label(action: Action): string; short(action: Action): string };
 
 export function createKeymap(overrides: Record<string, unknown> = {}): { keymap: Keymap; warnings: string[] } {
   const warnings: string[] = [];
@@ -82,6 +78,8 @@ export function createKeymap(overrides: Record<string, unknown> = {}): { keymap:
     keymap: {
       matches: (action, key) => table.get(action)!.some((s) => strokeMatches(s, key)),
       label: (action) => table.get(action)!.map(show).join("/") || "—",
+      /** The first two keys, for the footer. */
+      short: (action) => table.get(action)!.slice(0, 2).map(show).join("/") || "—",
     },
   };
 }

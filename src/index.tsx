@@ -4,7 +4,7 @@ import { createRoot } from "@opentui/react";
 import { existsSync, realpathSync, statSync } from "node:fs";
 import { relative, resolve } from "node:path";
 import { configPath, loadConfig } from "./config";
-import { currentBranch, listFiles, repoRoot } from "./git";
+import { currentBranch, repoLog, repoRoot } from "./git";
 import { FileHistory } from "./history";
 import { createKeymap } from "./keybinds";
 import parsers from "./parsers-config";
@@ -18,9 +18,9 @@ if (arg === "-h" || arg === "--help") {
 
 usage: stump [file | directory]
 
-  stump            open the file tree for the current repository
+  stump            browse the repository's tree through time
   stump <file>     open the history of <file>
-  stump <dir>      open the file tree at <dir>
+  stump <dir>      open the tree with <dir> expanded
 
 Config: ${configPath}  (theme, keybinds; press ? in stump for keys)`);
   process.exit(0);
@@ -53,7 +53,7 @@ try {
   fail((e as Error).message);
 }
 
-const [branch, files] = await Promise.all([currentBranch(root!), listFiles(root!)]);
+const [branch, commits] = await Promise.all([currentBranch(root!), repoLog(root!)]);
 
 const { config, warning } = loadConfig();
 const { keymap, warnings } = createKeymap(config.keybinds ?? {});
@@ -71,7 +71,7 @@ createRoot(renderer).render(
   <App
     root={root!}
     branch={branch}
-    files={files}
+    commits={commits}
     initialPath={initialPath}
     initialDir={initialDir}
     keymap={keymap}

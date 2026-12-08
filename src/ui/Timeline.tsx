@@ -1,5 +1,5 @@
 import { TextAttributes, type BoxRenderable, type MouseEvent, type RGBA } from "@opentui/core";
-import { useRef } from "react";
+import { useMemo, useRef } from "react";
 import type { Commit } from "../git";
 import { escapeInline } from "../guard";
 import { useTheme } from "./theme";
@@ -38,36 +38,50 @@ function layout(n: number, cols: number) {
  * Everything up to the selection is "played" in the accent color, so the position reads at a glance
  * no matter how many commits there are.
  */
-export function Timeline({ commits, index, path, width, onSelect }: { commits: Commit[]; index: number; path: string; width: number; onSelect: (i: number) => void }) {
+export function Timeline({ commits, index, path, width, onSelect }: { commits: Commit[]; index: number; path?: string; width: number; onSelect: (i: number) => void }) {
   const C = useTheme();
   const trackRef = useRef<BoxRenderable>(null);
   const n = commits.length;
   const cols = Math.max(1, width - 2);
   const { colOf, range, indexAt } = layout(n, cols);
-  const size = (c: Commit) => (c.added === null ? 1 : c.added + (c.removed ?? 0));
-  // Scale to the 95th percentile so one huge initial import doesn't flatten everything else.
-  const sizes = commits.map(size).sort((a, b) => a - b);
-  const max = Math.max(1, sizes[Math.floor((sizes.length - 1) * 0.95)]!);
-  const level = (s: number) => Math.max(1, Math.min(LEVELS, Math.round(Math.sqrt(s / max) * LEVELS)));
+  // Unknown counts are binary files (file view: show a small bar) or still loading (repo view: flat).
+  const size = (c: Commit) => (c.added === null ? (path === undefined ? 0 : 1) : c.added + (c.removed ?? 0));
   const sel = colOf(index);
+
+  // Each column's height is the total churn of the commits in it, so busy stretches stand out.
+  const totals = useMemo(() => {
+    const t: (number | null)[] = [];
+    for (let col = 0; col < cols; col++) {
+      const r = range(col);
+      if (!r || r[0] >= r[1]) t.push(null);
+      else {
+        let sum = 0;
+        for (let i = r[0]; i < r[1]; i++) sum += size(commits[i]!);
+        t.push(sum);
+      }
+    }
+    return t;
+  }, [commits, cols]);
+  // Scale to the 95th percentile so one huge import doesn't flatten everything else.
+  const sorted = totals.filter((t): t is number => t !== null).sort((a, b) => a - b);
+  const max = Math.max(1, sorted[Math.floor((sorted.length - 1) * 0.95)] ?? 1);
+  const level = (s: number) => Math.max(1, Math.min(LEVELS, Math.round(Math.sqrt(s / max) * LEVELS)));
 
   const cells: Cell[] = [];
   for (let col = 0; col < cols; col++) {
     const r = range(col);
-    if (!r || r[0] >= r[1]) {
+    const total = totals[col];
+    if (!r || total === null || total === undefined) {
       cells.push({ top: " ", bot: "─", fg: col < sel ? C.secondary : C.border });
       continue;
     }
     const here = r[0] <= index && index < r[1];
-    const bg = here ? C.element : undefined;
-    let s = 0;
-    for (let i = r[0]; i < r[1]; i++) s = Math.max(s, size(commits[i]!));
-    const l = level(s);
+    const l = level(total);
     cells.push({
       top: l > 8 ? BARS[l - 8]! : " ",
       bot: BARS[Math.min(8, l)]!,
       fg: here ? C.accent : col < sel ? C.secondary : C.border,
-      bg,
+      bg: here ? C.element : undefined,
     });
   }
 
@@ -123,17 +137,17 @@ export function Timeline({ commits, index, path, width, onSelect }: { commits: C
         <span fg={C.secondary}>{c.short}</span>
         <span fg={C.dim}>  {c.date}  </span>
         <span>{escapeInline(c.author)}</span>
-        <span fg={C.dim}>  │  </span>
         {c.added === null ? (
-          <span fg={C.dim}>binary</span>
+          path !== undefined && <span fg={C.dim}>  │  binary</span>
         ) : (
           <>
+            <span fg={C.dim}>  │  </span>
             <span fg={C.add}>+{c.added}</span> <span fg={C.del}>−{c.removed}</span>
           </>
         )}
         <span fg={C.dim}>  │  </span>
         <span attributes={TextAttributes.BOLD}>{escapeInline(c.subject)}</span>
-        {c.path !== path && <span fg={C.warn}>  (as {escapeInline(c.path)})</span>}
+        {path !== undefined && c.path !== path && <span fg={C.warn}>  (as {escapeInline(c.path)})</span>}
       </text>
     </box>
   );

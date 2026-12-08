@@ -1,9 +1,10 @@
 # stump
 
-Scrub through a file's git history in your terminal. Pick a file, drag through
-every version of it on a timeline, and see exactly which lines each commit
-changed. stump only reads your repository; it never touches your working tree,
-index, or branches.
+Scrub through your git history in the terminal. Move through time to see the
+repository's files as they were at any commit, including files deleted long
+ago, then open one and step through every version of it, with each commit's
+changed lines highlighted. stump only reads your repository; it never touches
+your working tree, index, or branches.
 
 ## Install
 
@@ -22,7 +23,8 @@ add `bash -s -- --uninstall` to remove it. On Windows, download
 ```sh
 git clone https://github.com/dommcdev/stump && cd stump
 bun install
-bun src/index.tsx path/to/file
+bun src/index.tsx       # run it on its own history
+bun test                # run the tests
 ```
 
 ## Use
@@ -30,28 +32,34 @@ bun src/index.tsx path/to/file
 Run it inside any git repository:
 
 ```sh
-stump              # browse the repository's files
+stump              # the repository's files, scrubbable through time
 stump src/app.ts   # jump straight to one file's history
 ```
 
+stump has two screens. The **tree** shows every file at the selected commit,
+with the files that commit changed highlighted. Press `enter` on a file to open
+it as it was then. The **file** screen steps through that file's own
+revisions; press `q` to go back to the tree at the revision you were viewing.
+
 | Key | Does |
 | --- | --- |
-| `←` `→` / `h` `l` | older / newer revision |
-| `g` `G` | oldest / newest revision |
-| `j` `k`, `ctrl+d` `ctrl+u` | scroll |
-| `t`, `tab` | show the file tree, switch focus to it |
+| `←` `→` / `h` `l` | older / newer commit |
+| `g` `G` | oldest / newest commit |
+| `j` `k`, `ctrl+d` `ctrl+u` | move (tree) or scroll (file) |
+| `enter` | open a file, expand or collapse a folder |
+| `q` / `esc` | back to the tree; quit from the tree |
 | `T` | pick a theme (live preview) |
 | `?` | list every keybind |
-| `q` | quit |
 
-You can also click or drag on the timeline.
+You can also click files, or click and drag on the timeline.
 
 ## Features
 
-- **Timeline** of every commit that touched the file, with bar height showing
-  how much it changed, so big rewrites stand out. Follows renames.
-- **Changed lines highlighted** for the selected commit.
-- **File tree** of the repository.
+- **Timeline** of commits, with bar height showing how much changed, so busy
+  stretches and big rewrites stand out.
+- **Time travel for the whole tree**, so deleted files are one scrub away.
+- **Changed files and lines highlighted** for the selected commit. File
+  history follows renames.
 - **Syntax highlighting** for 30+ languages (grammars download on first use).
 - **30+ built-in themes**, including Catppuccin, Tokyo Night, Gruvbox, Nord,
   Dracula, and Solarized, in dark and light variants.
@@ -70,7 +78,7 @@ Settings live in `~/.config/stump/config.json`. Every field is optional:
     "timeline.older": "left,n",
     "timeline.newer": "right,m",
     "app.quit": "q,ctrl+c",
-    "tree.toggle": "none"     // "none" unbinds
+    "theme.list": "none"      // "none" unbinds
   }
 }
 ```

@@ -25,11 +25,37 @@ export class FileHistory {
     return FileHistory.at(root, path);
   }
 
-  /** History of `path` (relative to the repository root). */
-  static async at(root: string, path: string): Promise<FileHistory> {
-    const [branch, commits] = await Promise.all([currentBranch(root), fileLog(root, path)]);
+  /** History of `path` (relative to the repository root) up to `rev`. */
+  static async at(root: string, path: string, rev = "HEAD"): Promise<FileHistory> {
+    const [branch, commits] = await Promise.all([currentBranch(root), fileLog(root, path, rev)]);
     if (commits.length === 0) throw new GitError(`${path} has no committed history`);
     return new FileHistory(root, path, branch, commits);
+  }
+
+  /**
+   * History of `path` as it was at repository commit `pos` (an index into `order`, oldest first),
+   * plus the revision to show. Prefers the full history from HEAD so you can keep scrubbing forward;
+   * falls back to history ending at that commit when HEAD's history doesn't reach it (e.g. the path
+   * was deleted and later reused).
+   */
+  static async atTime(root: string, path: string, order: Map<string, number>, pos: number, hash: string) {
+    const latestBefore = (h: FileHistory) => {
+      let best = -1;
+      h.commits.forEach((c, i) => {
+        const p = order.get(c.hash);
+        if (p !== undefined && p <= pos && h.commits[i]!.path === path) best = i;
+      });
+      return best;
+    };
+    try {
+      const full = await FileHistory.at(root, path);
+      const i = latestBefore(full);
+      if (i >= 0) return { history: full, index: i };
+    } catch {
+      // not reachable from HEAD by this path
+    }
+    const past = await FileHistory.at(root, path, hash);
+    return { history: past, index: past.length - 1 };
   }
 
   get length() {

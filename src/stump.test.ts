@@ -97,3 +97,15 @@ test("every built-in theme resolves in both modes", async () => {
   expect(names[0]).toBe("stump");
   for (const name of names) for (const mode of ["dark", "light"] as const) expect(resolvePalette(name, mode).bg).toBeDefined();
 });
+
+test("files open at the revision current at a past commit, including deleted paths", async () => {
+  const { repoLog, changedFiles, listFiles } = await import("./git");
+  const commits = await repoLog(dir);
+  expect(commits.map((c) => c.subject)).toEqual(["first", "second", "rename", "third"]);
+  const order = new Map(commits.map((c, i) => [c.hash, i]));
+  // a.txt no longer exists at HEAD, but at "second" it does.
+  expect(await listFiles(dir, commits[1]!.hash)).toEqual(["a.txt"]);
+  expect([...(await changedFiles(dir, commits[1]!.hash))]).toEqual([["a.txt", "M"]]);
+  const { history, index } = await FileHistory.atTime(dir, "a.txt", order, 1, commits[1]!.hash);
+  expect(history.commits[index]!.subject).toBe("second");
+});

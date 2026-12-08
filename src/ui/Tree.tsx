@@ -1,6 +1,7 @@
 import { TextAttributes } from "@opentui/core";
 import { useRef } from "react";
 import { escapeInline } from "../guard";
+import type { FileStatus } from "../git";
 import { useTheme } from "./theme";
 
 type Node = { name: string; path: string; children?: Map<string, Node> };
@@ -45,65 +46,51 @@ export const ancestors = (path: string) => path.split("/").slice(0, -1).map((_, 
 type Props = {
   rows: Row[];
   cursor: number;
-  openPath: string | null;
-  focused: boolean;
-  width: number;
+  changed: Map<string, FileStatus>;
   height: number;
   onClick: (i: number) => void;
 };
 
-export function Tree({ rows, cursor, openPath, focused, width, height, onClick }: Props) {
+const STATUS_LABEL: Record<FileStatus, string> = { A: "added", M: "modified", R: "renamed" };
+
+/** The repository's files at one commit. Files that commit changed are colored, and so are the folders holding them. */
+export function Tree({ rows, cursor, changed, height, onClick }: Props) {
   const C = useTheme();
   const offset = useRef(0);
-  const h = Math.max(1, height - 1);
+  const h = Math.max(1, height);
   // Keep the cursor in view with a little context, without jumping when it moves inside the window.
-  const margin = Math.min(2, Math.floor(h / 4));
+  const margin = Math.min(3, Math.floor(h / 4));
   if (cursor < offset.current + margin) offset.current = cursor - margin;
   if (cursor >= offset.current + h - margin) offset.current = cursor - h + margin + 1;
   offset.current = Math.max(0, Math.min(offset.current, rows.length - h));
   const visible = rows.slice(offset.current, offset.current + h);
-  const inner = width - 2;
+
+  const touchedDirs = new Set<string>();
+  for (const p of changed.keys()) for (const d of ancestors(p)) touchedDirs.add(d);
+  const statusColor = (s: FileStatus) => (s === "A" ? C.add : s === "M" ? C.warn : C.secondary);
 
   return (
-    <box
-      width={width}
-      flexShrink={0}
-      flexDirection="column"
-      backgroundColor={C.panel}
-      border={["right"]}
-      borderStyle="single"
-      borderColor={focused ? C.accent : C.border}
-    >
-      <box height={1} paddingLeft={1}>
-        <text fg={focused ? C.accent : C.dim} wrapMode="none" attributes={TextAttributes.BOLD}>Files</text>
-      </box>
+    <box flexGrow={1} flexDirection="column" paddingTop={1}>
       {rows.length === 0 && (
-        <box paddingLeft={1}>
-          <text fg={C.dim}>No committed files</text>
+        <box paddingLeft={2}>
+          <text fg={C.dim}>No files at this commit</text>
         </box>
       )}
       {visible.map((r, k) => {
         const i = offset.current + k;
         const sel = i === cursor;
-        const current = r.path === openPath;
+        const status = r.dir ? undefined : changed.get(r.path);
+        const touched = r.dir && touchedDirs.has(r.path);
         const icon = r.dir ? (r.open ? "▾ " : "▸ ") : "  ";
-        let label = "  ".repeat(r.depth) + icon + escapeInline(r.name) + (r.dir ? "/" : "");
-        if (label.length > inner) label = label.slice(0, inner - 1) + "…";
+        const fg = status ? statusColor(status) : r.dir ? C.secondary : C.fg;
         return (
-          <box
-            key={r.path}
-            height={1}
-            paddingLeft={1}
-            backgroundColor={sel ? (focused ? C.element : C.panel) : C.panel}
-            onMouseDown={() => onClick(i)}
-          >
-            <text
-              wrapMode="none"
-              fg={current ? C.accent : r.dir ? C.secondary : C.fg}
-              attributes={current || (sel && focused) ? TextAttributes.BOLD : 0}
-            >
-              {label}
+          <box key={r.path} height={1} flexDirection="row" paddingLeft={1} backgroundColor={sel ? C.element : C.bg} onMouseDown={() => onClick(i)}>
+            <text wrapMode="none" fg={sel ? C.accent : C.bg}>{sel ? "▌" : " "}</text>
+            <text wrapMode="none" fg={fg} attributes={sel || status ? TextAttributes.BOLD : 0}>
+              {"  ".repeat(r.depth) + icon + escapeInline(r.name) + (r.dir ? "/" : "")}
             </text>
+            {touched && !r.open && <text fg={C.warn} wrapMode="none"> •</text>}
+            {status && <text fg={C.dim} wrapMode="none">  {STATUS_LABEL[status]}</text>}
           </box>
         );
       })}
