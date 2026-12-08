@@ -28,7 +28,8 @@ export type AppProps = {
 
 type Overlay = null | { kind: "help" } | { kind: "theme"; cursor: number };
 type Snapshot = { hash: string; files: string[]; changed: Map<string, FileStatus> };
-type OpenFile = { history: FileHistory; index: number };
+/** `from` is where it was opened: [repo commit, file revision], so closing without scrubbing returns there. */
+type OpenFile = { history: FileHistory; index: number; from?: [number, number] };
 
 const TIMELINE_ROWS = 5;
 
@@ -147,7 +148,7 @@ export function App(props: AppProps) {
     FileHistory.atTime(root, path, order, repoIndex, c.hash).then(
       ({ history, index }) => {
         setView(null);
-        setFile({ history, index });
+        setFile({ history, index, from: [repoIndex, index] });
         setScreen("file");
       },
       (e) => setError((e as Error).message),
@@ -156,9 +157,9 @@ export function App(props: AppProps) {
 
   /** Back to the tree, at the commit of the revision you were looking at. */
   const closeFile = () => {
-    if (history) {
+    if (history && file) {
       const c = history.commits[index]!;
-      const pos = order.get(c.hash);
+      const pos = file.from && file.from[1] === index ? file.from[0] : order.get(c.hash);
       if (pos !== undefined) setRepoIndex(pos);
       reveal(c.path);
     }
