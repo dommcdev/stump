@@ -1,0 +1,57 @@
+# Builds standalone binaries and attaches them to each published release.
+# Make a release with `bun run release 0.2.0` (see scripts/release.ts).
+name: Release
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Release tag to build and upload to (for example v0.1.0)
+        required: true
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: ubuntu-24.04, target: linux-x64 }
+          - { os: ubuntu-24.04-arm, target: linux-arm64 }
+          - { os: macos-15, target: darwin-arm64 }
+          - { os: macos-15-intel, target: darwin-x64 }
+          - { os: windows-2025, target: windows-x64, ext: .exe }
+    runs-on: ${{ matrix.os }}
+    env:
+      TAG: ${{ github.event.release.tag_name || inputs.tag }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.TAG }}
+
+      - uses: oven-sh/setup-bun@v2
+
+      - run: bun install --frozen-lockfile
+      - run: bun test
+        if: matrix.target != 'windows-x64'
+      - run: bun run typecheck
+
+      # Each runner compiles for itself so OpenTUI's native library for that platform is bundled.
+      - name: Build
+        run: |
+          out="stump-${{ matrix.target }}${{ matrix.ext }}"
+          bun build --compile --minify src/index.tsx --outfile "$out"
+          ./"$out" --version
+          echo "ASSET=$out" >> "$GITHUB_ENV"
+
+      - name: Upload to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "$TAG" "$ASSET" --clobber

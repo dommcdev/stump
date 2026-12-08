@@ -22,6 +22,11 @@ export class FileHistory {
     const root = await repoRoot(cwd);
     const path = relative(root, resolve(realpathSync(cwd), file));
     if (path.startsWith("..")) throw new GitError(`${file} is outside the repository at ${root}`);
+    return FileHistory.at(root, path);
+  }
+
+  /** History of `path` (relative to the repository root). */
+  static async at(root: string, path: string): Promise<FileHistory> {
     const [branch, commits] = await Promise.all([currentBranch(root), fileLog(root, path)]);
     if (commits.length === 0) throw new GitError(`${path} has no committed history`);
     return new FileHistory(root, path, branch, commits);

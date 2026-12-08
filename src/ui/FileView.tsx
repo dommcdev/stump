@@ -1,8 +1,8 @@
-import { TextAttributes, type LineNumberRenderable, type LineSign, type ScrollBoxRenderable, type SyntaxStyle } from "@opentui/core";
+import { TextAttributes, type LineColorConfig, type LineNumberRenderable, type LineSign, type ScrollBoxRenderable, type SyntaxStyle } from "@opentui/core";
 import { useEffect, useRef, type RefObject } from "react";
 import type { RevisionView } from "../history";
 import { escapeInline } from "../guard";
-import { filetypeFor, theme as C } from "./theme";
+import { filetypeFor, useTheme } from "./theme";
 
 type Props = {
   view: RevisionView | null;
@@ -13,13 +13,14 @@ type Props = {
 };
 
 export function FileView({ view, path, hash, syntaxStyle, scrollRef }: Props) {
+  const C = useTheme();
   const gutterRef = useRef<LineNumberRenderable>(null);
 
   // Mark lines changed by the selected commit (0-based line indexes in the gutter API).
   useEffect(() => {
     const g = gutterRef.current;
     if (!g || !view?.ok) return;
-    const colors = new Map<number, { gutter: string; content: string }>();
+    const colors = new Map<number, LineColorConfig>();
     const signs = new Map<number, LineSign>();
     for (const n of view.changes.added) {
       colors.set(n - 1, { gutter: C.addGutterBg, content: C.addBg });
@@ -30,7 +31,7 @@ export function FileView({ view, path, hash, syntaxStyle, scrollRef }: Props) {
     }
     g.setLineColors(colors);
     g.setLineSigns(signs);
-  }, [view]);
+  }, [view, C]);
 
   if (!view) return <box flexGrow={1} />;
 
@@ -39,7 +40,7 @@ export function FileView({ view, path, hash, syntaxStyle, scrollRef }: Props) {
       <Centered>
         <text fg={C.del} attributes={TextAttributes.BOLD}>Can't show this revision</text>
         <text fg={C.fg}>{escapeInline(view.error)}</text>
-        <text fg={C.dim}>Pick another revision with ←/→. Your working tree, index, and HEAD were not changed.</text>
+        <text fg={C.dim}>Pick another revision. Your working tree, index, and HEAD were not changed.</text>
       </Centered>
     );
   }
@@ -56,7 +57,7 @@ export function FileView({ view, path, hash, syntaxStyle, scrollRef }: Props) {
 
   return (
     <scrollbox ref={scrollRef} flexGrow={1}>
-      <line-number ref={gutterRef} fg={C.faint} minWidth={4} paddingRight={1}>
+      <line-number ref={gutterRef} fg={C.lineNumber} bg={C.bg} minWidth={4} paddingRight={1}>
         <code content={view.content.text} filetype={filetypeFor(path)} syntaxStyle={syntaxStyle} fg={C.fg} wrapMode="none" conceal={false} />
       </line-number>
     </scrollbox>

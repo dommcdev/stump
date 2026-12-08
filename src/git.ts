@@ -46,6 +46,16 @@ export async function currentBranch(root: string): Promise<string> {
   }
 }
 
+/** Files committed at HEAD (the ones that have history to browse), sorted. */
+export async function listFiles(root: string): Promise<string[]> {
+  try {
+    const out = await gitText(root, ["ls-tree", "-r", "-z", "--name-only", "HEAD"]);
+    return out.split("\0").filter((p) => p.length > 0);
+  } catch {
+    return []; // no commits yet
+  }
+}
+
 export type Commit = {
   hash: string;
   short: string;

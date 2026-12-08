@@ -75,3 +75,25 @@ test("browsing history leaves working tree, index, and refs untouched", async ()
   expect(statSync(index).mtimeMs).toBe(before.indexMtime);
   expect(sh("show-ref", "--head")).toBe(before.refs);
 });
+
+test("keybinds parse opencode-style strings and honour overrides", async () => {
+  const { createKeymap } = await import("./keybinds");
+  const key = (name: string, mods: { shift?: boolean; ctrl?: boolean } = {}, sequence = name) =>
+    ({ name, sequence, shift: false, ctrl: false, meta: false, ...mods }) as never;
+  const { keymap, warnings } = createKeymap({ "timeline.older": "n,ctrl+b", "app.quit": "none", nope: "x" });
+  expect(keymap.matches("timeline.older", key("n"))).toBe(true);
+  expect(keymap.matches("timeline.older", key("b", { ctrl: true }))).toBe(true);
+  expect(keymap.matches("timeline.older", key("h"))).toBe(false);
+  expect(keymap.matches("app.quit", key("q"))).toBe(false);
+  expect(keymap.matches("timeline.newest", key("g", { shift: true }, "G"))).toBe(true);
+  expect(keymap.matches("timeline.oldest", key("g", { shift: true }, "G"))).toBe(false);
+  expect(keymap.matches("app.help", key("?", { shift: true }))).toBe(true);
+  expect(warnings).toEqual(['unknown keybind "nope"']);
+});
+
+test("every built-in theme resolves in both modes", async () => {
+  const { loadThemes, resolvePalette } = await import("./ui/theme");
+  const names = loadThemes();
+  expect(names[0]).toBe("stump");
+  for (const name of names) for (const mode of ["dark", "light"] as const) expect(resolvePalette(name, mode).bg).toBeDefined();
+});
