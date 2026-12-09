@@ -23,7 +23,7 @@ add `bash -s -- --uninstall` to remove it. On Windows, download
 ```sh
 git clone https://github.com/dommcdev/stump && cd stump
 bun install
-bun src/index.tsx       # run it on its own history
+bun install -g .        # puts `stump` on your PATH
 bun test                # run the tests
 ```
 
